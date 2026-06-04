@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conflict-Damaged Cities — Housing Damage Assessment Status</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f4f0;color:#1a1a1a;padding:20px}
+h1{font-size:18px;font-weight:600;margin-bottom:3px;text-align:center}
+.sub{font-size:12px;color:#888;margin-bottom:12px;text-align:center}
+
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;max-width:620px;margin-left:auto;margin-right:auto}
+.stat-card{background:white;border-radius:8px;padding:9px 12px;text-align:center;border:1px solid #e0ddd5}
+.stat-num{font-size:20px;font-weight:600}
+.stat-lbl{font-size:10px;color:#888;margin-top:1px}
+
+/* MAP WRAPPER — full width, tall */
+#map-wrap{position:relative;width:100%;border-radius:12px;overflow:hidden;border:1px solid #d0ccc0}
+#map{height:600px;width:100%}
+
+/* FLOATING OVERLAYS */
+.overlay{position:absolute;z-index:1000;background:rgba(255,255,255,0.93);border-radius:10px;padding:10px 13px;backdrop-filter:blur(4px);border:0.5px solid rgba(0,0,0,0.08);box-shadow:0 2px 10px rgba(0,0,0,0.08)}
+
+/* Legend — top left */
+#ov-legend{top:12px;left:12px;min-width:170px}
+#ov-legend .ov-title{font-size:10px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:#333;margin-bottom:4px}
+.ldot{width:11px;height:11px;border-radius:50%;flex-shrink:0;border:1.5px solid white;box-shadow:0 0 0 1px rgba(0,0,0,0.15)}
+.ldot-size{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.size-note{font-size:10px;color:#666;margin-top:4px;padding-top:4px;border-top:0.5px solid #eee}
+
+/* Filters — top right */
+#ov-filters{top:12px;right:12px}
+#ov-filters .ov-title{font-size:10px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.filter-bar{display:flex;flex-direction:column;gap:4px}
+.fbtn{font-size:11px;padding:4px 12px;border-radius:6px;border:0.5px solid #ddd;background:white;color:#555;cursor:pointer;transition:all .15s;text-align:left}
+.fbtn.active{background:#1a1a1a;color:white;border-color:#1a1a1a}
+.fbtn:hover:not(.active){background:#f5f4f0}
+
+/* Popup styles */
+.leaflet-popup-content-wrapper{border-radius:10px;font-family:-apple-system,sans-serif;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.14);padding:0;overflow:hidden}
+.leaflet-popup-content{margin:0;width:310px!important}
+.popup-header{padding:12px 14px 0;border-bottom:1px solid #eee}
+.popup-title{font-size:14px;font-weight:600;margin-bottom:6px}
+.popup-tabs{display:flex;gap:0;margin-bottom:-1px}
+.ptab{font-size:11px;padding:5px 11px;cursor:pointer;border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;color:#888;transition:all .15s}
+.ptab.active{background:white;border-color:#ddd;color:#1a1a1a;font-weight:500}
+.popup-body{padding:12px 14px;min-height:80px;max-height:200px;overflow-y:auto}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.badge{display:inline-block;padding:2px 9px;border-radius:4px;font-size:11px;font-weight:600;margin-bottom:7px}
+.bg{background:#e6f4d7;color:#2d6a0a}
+.by{background:#fef3cd;color:#7a5000}
+.br{background:#fde8e8;color:#9b1c1c}
+.bi{background:#dbeafe;color:#1e40af}
+.popup-row{margin:4px 0;font-size:12px;color:#444;line-height:1.55}
+.popup-row b{color:#1a1a1a;font-weight:500}
+.quality-bar{height:5px;border-radius:3px;margin:4px 0 8px;background:#eee;overflow:hidden}
+.quality-fill{height:100%;border-radius:3px}
+.source-item{margin:5px 0;padding:6px 8px;background:#f8f7f4;border-radius:6px;font-size:11px;border-left:2px solid #ccc}
+.source-item .st{font-weight:600;color:#1a1a1a;margin-bottom:2px}
+.source-item .sm{color:#666;font-size:10px}
+.source-item a{color:#1a6fb5;font-size:10px;display:block;margin-top:2px}
+</style>
+</head>
+<body>
+
+<h1>Conflict-Damaged Cities — Housing Damage Assessment Status</h1>
+<p class="sub">Syria · Iraq · Libya · Turkey — pre-war populations over 100,000</p>
+
+<div class="stat-row">
+  <div class="stat-card"><div class="stat-num" id="st">0</div><div class="stat-lbl">cities mapped</div></div>
+  <div class="stat-card"><div class="stat-num" id="sd" style="color:#3a7a0a">0</div><div class="stat-lbl">building-level</div></div>
+  <div class="stat-card"><div class="stat-num" id="sp" style="color:#b07800">0</div><div class="stat-lbl">sector-level</div></div>
+  <div class="stat-card"><div class="stat-num" id="sg" style="color:#c0392b">0</div><div class="stat-lbl">no report</div></div>
+</div>
+
+<div id="map-wrap">
+  <div id="map"></div>
+
+  <!-- Legend overlay — top left -->
+  <div class="overlay" id="ov-legend">
+    <div class="ov-title">Report quality</div>
+    <div class="legend-item"><span class="ldot" style="background:#4a8c1c"></span>Building-level</div>
+    <div class="legend-item"><span class="ldot" style="background:#d4a017"></span>Sector-level</div>
+    <div class="legend-item"><span class="ldot" style="background:#c0392b"></span>No report</div>
+    <div class="legend-item"><span class="ldot" style="background:#1a6fb5"></span>Earthquake</div>
+    <div class="size-note">Circle size = pre-war population</div>
+  </div>
+
+  <!-- Filters overlay — top right -->
+  <div class="overlay" id="ov-filters">
+    <div class="ov-title">Filter by country</div>
+    <div class="filter-bar">
+      <button class="fbtn active" onclick="filt('all',this)">All regions</button>
+      <button class="fbtn" onclick="filt('Syria',this)">Syria</button>
+      <button class="fbtn" onclick="filt('Iraq',this)">Iraq</button>
+      <button class="fbtn" onclick="filt('Libya',this)">Libya</button>
+      <button class="fbtn" onclick="filt('Turkey',this)">Turkey</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CITIES=[
+  {n:"Aleppo",c:"Syria",q:"building",lat:36.20,lng:37.16,pop:3083500,popLbl:"3,083,500",
+   badge:"bg",badgeLbl:"Building-level assessment",qpct:92,
+   overview:"52% of housing stock damaged by end of 2013 (302,000 units). 135,000 units confirmed across full conflict (WB 2022). 33,000 ownership documents destroyed. 70% of IDPs lack HLP paperwork.",
+   detail:"67% of heavy damage in informal settlements. HBIM and 3D laser scanning used for Digital Twins and precise Bill of Quantities. International sanctions restrict recovery funding.",
+   sources:[
+     {t:"City Profile of Aleppo — Multi Sector Assessment",m:"UN-Habitat, May 2014",u:"https://unhabitat.org/sites/default/files/documents/2019-05/aleppo_city_profile.pdf"},
+     {t:"Syria Joint Damage Assessment (14 cities)",m:"World Bank, 2022",u:"https://www.worldbank.org/en/country/syria/brief/syria-joint-damage-assessment-2022-q-a"},
+     {t:"Reviving Aleppo: Urban, Legal and Digital Approaches",m:"Thiel & Orabi, 2024–2025",u:null}
+   ]},
+  {n:"Homs",c:"Syria",q:"building",lat:34.73,lng:36.71,pop:800000,popLbl:"~800,000",
+   badge:"bg",badgeLbl:"Building-level assessment",qpct:80,
+   overview:"54% of housing stock non-habitable. Old City largely destroyed. Housing = 91% of total damage costs ($1.2bn). 59% of urban area is informal settlements, which bore 67% of destruction.",
+   detail:"Neighbourhood-level urban functionality analysis. Inadequate property proof and collapsed infrastructure remain key barriers to return.",
+   sources:[
+     {t:"Old City of Homs Neighbourhood Profile",m:"UN-Habitat / UNITAR, June 2014",u:"https://unhabitat.org/sites/default/files/download-manager-files/1421063714wpdm_Old%20city%20of%20Homs.pdf"},
+     {t:"City Profile Homs — Multi Sector Assessment",m:"UN-Habitat, 2014",u:"https://unhabitat.org/sites/default/files/download-manager-files/Homs%20RCP.pdf"}
+   ]},
+  {n:"Hama",c:"Syria",q:"sector",lat:35.13,lng:36.75,pop:546000,popLbl:"~546,000",
+   badge:"by",badgeLbl:"Sector-level assessment",qpct:45,
+   overview:"5,233 structures affected (UNOSAT/REACH 2015). Covered in World Bank Damage Assessment Phase III (2017). No standalone UN Habitat city profile published.",
+   detail:"Remote satellite-based assessment only. Government deliberately demolished neighbourhoods Masha'a al-Arba'een (2012) and Wadi-al-Joz (2013) to alter demographics.",
+   sources:[
+     {t:"Syria Damage Assessment — Aleppo, Hama, Idlib (Phase III)",m:"World Bank, March 2017",u:"https://documents1.worldbank.org/curated/en/530541512657033401/pdf/121943-WP-P161647-PUBLIC-Syria-Damage-Assessment.pdf"},
+     {t:"Geodata of Damage Density — Homs, Aleppo, Hama, Deir Ez Zor, Raqqa, Daraa",m:"UNOSAT/REACH, HDX, 2015",u:"https://data.humdata.org/dataset/geodata-of-damage-density-in-the-cities-of-homs-aleppo-hama-deir-ez-zor-ar-ra-july-21-2015"}
+   ]},
+  {n:"Raqqa",c:"Syria",q:"sector",lat:35.95,lng:39.01,pop:200000,popLbl:">100,000",
+   badge:"by",badgeLbl:"Sector-level assessment",qpct:55,
+   overview:"16% of housing stock (21,888 units) heavily damaged or destroyed. Water treatment plant completely destroyed 2015–2016.",
+   detail:"City-level profile available. Damage data based primarily on satellite imagery.",
+   sources:[
+     {t:"Ar-Raqqa City Profile",m:"UN-Habitat, December 2016",u:"https://3is.org/wp-content/uploads/2025/04/Ar-Raqqa_City-Profile.pdf"}
+   ]},
+  {n:"Deir ez-Zor",c:"Syria",q:"sector",lat:35.33,lng:40.14,pop:200000,popLbl:">100,000",
+   badge:"by",badgeLbl:"Sector-level assessment",qpct:55,
+   overview:"16% of housing stock (26,405 units) damaged or destroyed. Population fell to ~15,000 during siege.",
+   detail:"Sewage failure forced residents to dig makeshift trenches, eroding foundations.",
+   sources:[
+     {t:"Deir Ez-Zour City Profile",m:"UN-Habitat, 2019",u:"https://unhabitat.org/sites/default/files/documents/2019-05/deir_ez-zour_city_profile.pdf"}
+   ]},
+  {n:"Dar'a",c:"Syria",q:"sector",lat:32.61,lng:36.10,pop:117000,popLbl:"~117,000",
+   badge:"by",badgeLbl:"Sector-level assessment",qpct:50,
+   overview:"1,503 structures damaged (UNOSAT 2017). Governorate-wide: 95,000+ housing units damaged including 33,400 completely destroyed (Syria Ministry, Feb 2026).",
+   detail:"UN Habitat city profile published June 2014. First official Syrian government war-damage report issued February 2026.",
+   sources:[
+     {t:"City Profile Dara'a — Multi Sector Assessment",m:"UN-Habitat, June 2014",u:"https://unhabitat.org/sites/default/files/download-manager-files/Daraa%20CP.pdf"},
+     {t:"Damage Assessment of Daraa Governorate",m:"UNOSAT, HDX, 2017",u:"https://data.humdata.org/dataset/damage-assessment-of-daraa-daraa-governorate-syria"},
+     {t:"Syria releases first war-damage assessment — Dar'a",m:"SANA / Syria Ministry of Housing, February 2026",u:"https://sana.sy/en/syria/2298827/"}
+   ]},
+  {n:"Idlib",c:"Syria",q:"sector",lat:35.93,lng:36.63,pop:165000,popLbl:"~165,000",
+   badge:"by",badgeLbl:"Sector-level assessment",qpct:40,
+   overview:"Covered in World Bank Syria Damage Assessment Phase III (2017). Ongoing hostilities into 2024–2025 caused additional damage.",
+   detail:"No standalone UN Habitat city profile. Satellite-based assessment only. Continued conflict means figures are not current.",
+   sources:[
+     {t:"Syria Damage Assessment — Aleppo, Hama, Idlib (Phase III)",m:"World Bank, March 2017",u:"https://documents1.worldbank.org/curated/en/530541512657033401/pdf/121943-WP-P161647-PUBLIC-Syria-Damage-Assessment.pdf"}
+   ]},
+  {n:"Al Hasakah",c:"Syria",q:"sector",lat:36.50,lng:40.74,pop:422000,popLbl:"422,000 (2023 est.)",
+   badge:"by",badgeLbl:"Sector-level assessment",qpct:45,
+   overview:"422,000 population (2023). Covered in World Bank Syria Joint Damage Assessment 2022. ISIS attacks and inter-communal fighting caused significant urban damage. 2025 EUAA report documents continued explosive remnants of war contamination.",
+   detail:"No standalone UN Habitat city profile published. World Bank JDA 2022 provides sector-level damage estimates. City split between Syrian government-controlled and SDF-controlled zones during conflict.",
+   sources:[
+     {t:"Syria Joint Damage Assessment (14 cities — Al Hasakah included)",m:"World Bank, 2022",u:"https://www.worldbank.org/en/country/syria/brief/syria-joint-damage-assessment-2022-q-a"}
+   ]},
+
+  {n:"Sinjar",c:"Iraq",q:"sector",lat:36.32,lng:41.87,pop:420000,popLbl:"~420,000 (district)",
+   badge:"by",badgeLbl:"Sector-level assessment",qpct:45,
+   overview:"70% of civilian homes destroyed in Sinjar City and surrounding areas. 80% of public infrastructure destroyed. Over 200,000 Yazidis remain displaced as of 2022. UN-Habitat and UNDP rehabilitated 1,064 houses in two-year programme (2017–2019).",
+   detail:"No standalone city-level housing damage report. Damage figures widely cited by UNDP, IOM and UN Habitat based on field assessment. Genocide context: ISIL's 2014 assault recognised as genocide against Yazidis by UN Human Rights Council.",
+   sources:[
+     {t:"Six Years After Sinjar Massacre — Support and Services are Vital",m:"UNDP Iraq, August 2020",u:"https://www.iq.undp.org/content/iraq/en/home/stories/2020/08/six-years-after-sinjar-massacre--support-and-services-are-vital-.html"},
+     {t:"UN-Habitat and UNDP: Housing Rehabilitation and Secure Tenure for Returnees in Sinjar",m:"UN-Habitat / UNDP, April 2019 — ReliefWeb",u:"https://reliefweb.int/report/iraq/un-habitat-and-undp-upscale-support-housing-rehabilitation-and-secure-tenure-returnees"},
+     {t:"Iraq: Sinjar Area-based Assessment Profile",m:"REACH / IOM, December 2021",u:"https://reliefweb.int/report/iraq/iraq-sinjar-area-based-assessment-profile-december-2021"}
+   ]},
+  {n:"Kirkuk",c:"Iraq",q:"satellite",lat:35.47,lng:44.39,pop:1200000,popLbl:">1,000,000",
+   badge:"br",badgeLbl:"No systematic report",qpct:10,
+   overview:"Covered in World Bank Iraq Damage and Needs Assessment (2018) at governorate level — no city-level housing damage quantification. HRW documented targeted demolition of Arab homes in disputed areas by Kurdish forces (2014–2016). 100,000 people fled following Iraqi army retakeover (October 2017).",
+   detail:"Kirkuk governorate is among seven directly-affected governorates in the World Bank/Iraq DNA. However no standalone city-level housing damage assessment has been published. Damage is documented through displacement data and HRW field reports, not quantified building surveys.",
+   sources:[
+     {t:"Iraq Damage and Needs Assessment of Affected Governorates",m:"World Bank / Government of Iraq, 2018",u:"https://documents1.worldbank.org/curated/en/600181520000498420/pdf/123631-REVISED-Iraq-Reconstruction-and-Investment-Part-2-Damage-and-Needs-Assessment-of-Affected-Governorates.pdf"},
+     {t:"Marked With An X: Iraqi Kurdish Forces' Destruction of Villages and Homes",m:"Human Rights Watch, November 2016",u:"https://www.hrw.org/report/2016/11/13/marked-x/iraqi-kurdish-forces-destruction-villages-homes-conflict-isis"}
+   ]},
+  {n:"Tripoli",c:"Libya",q:"satellite",lat:32.90,lng:13.18,pop:1100000,popLbl:">1,100,000",
+   badge:"br",badgeLbl:"No systematic report",qpct:10,
+   overview:"149,000 people displaced during Haftar's 14-month offensive (April 2019 – June 2020). Residential areas of Abu Salim, Ain Zara and Hay Salaheddin hit by indiscriminate rocket fire. 893,000 people estimated in need of humanitarian assistance at peak of conflict.",
+   detail:"No quantified city-level housing damage assessment published. UNSMIL documented 685 civilian casualties in one year of fighting. Amnesty International confirmed residential building damage via satellite imagery analysis. Scale of housing destruction not systematically quantified.",
+   sources:[
+     {t:"One Year of Destructive War in Libya — UNSMIL Statement",m:"UNSMIL, April 2020",u:"https://unsmil.unmissions.org/one-year-destructive-war-libya-unsmil-renews-calls-immediate-cessation-hostilities-and-unity-combat"},
+     {t:"Libya: New Evidence of Possible War Crimes During Haftar's Tripoli Offensive",m:"Amnesty International, May 2019",u:"https://www.amnesty.org/en/latest/press-release/2019/05/libya-evidence-of-possible-war-crimes-underscores-need-for-international-investigation/"}
+   ]},
+  {n:"Mosul",c:"Iraq",q:"building",lat:36.34,lng:43.13,pop:1800000,popLbl:">1,000,000",
+   badge:"bg",badgeLbl:"Building-level assessment",qpct:95,
+   overview:"84% of Old City homes (~15,000 units) damaged. 86% of all destroyed sites were residential. 8,476 housing units destroyed city-wide. Old City: ~1/3 of 16,000 buildings severely damaged or destroyed.",
+   detail:"Satellite + UAV drone mapping. Al-Maidan: 62% of 2,000 buildings completely destroyed. Resident satisfaction 2.4/5 for safety. UNESCO: 124 homes rehabilitated by 2023.",
+   sources:[
+     {t:"Multi-Sector Damage Assessment (8 July 2017)",m:"UN-Habitat, July 2017",u:"https://unhabitat.org/sites/default/files/documents/2019-04/un-habitat_mosulcityprofile_lowres_170409_v6.pdf"},
+     {t:"City Profile of Mosul, Iraq",m:"UN-Habitat, 2017",u:"https://unhabitat.org/sites/default/files/documents/2019-04/un-habitat_mosulcityprofile_lowres_170409_v6.pdf"},
+     {t:"Assessing Reconstruction in Old Mosul: Safety, Accessibility, Infrastructure",m:"Farhan, Abd Almunaf & Al-Hafith — Heritage & Society, Oct 2025",u:"https://doi.org/10.1080/2159032X.2025.2554489"}
+   ]},
+  {n:"Fallujah",c:"Iraq",q:"satellite",lat:33.35,lng:43.78,pop:300000,popLbl:">300,000",
+   badge:"br",badgeLbl:"No systematic report",qpct:10,
+   overview:"Extensive damage 2014–2016. 39% of IDP camp populations have unmet shelter needs. Microfinance institutions halted operations.",
+   detail:"No city-level housing damage report published. Regional displacement data only.",
+   sources:[
+     {t:"Kurdistan Region of Iraq — Economic and Social Impact Assessment",m:"World Bank, 2015",u:"https://documents1.worldbank.org/curated/en/574421468253845198/pdf/Iraq-Assessing-the-economic-and-social-impact-of-the-Syrian-conflict-and-ISIS.pdf"}
+   ]},
+  {n:"Ramadi",c:"Iraq",q:"satellite",lat:33.42,lng:43.30,pop:350000,popLbl:">350,000",
+   badge:"br",badgeLbl:"No systematic report",qpct:10,
+   overview:"Western districts near-total destruction following 2015–2016 fighting. No ground-truthed assessment published.",
+   detail:"Satellite-based estimates only.",
+   sources:[{t:"UNOSAT satellite analysis — Iraq",m:"UNOSAT/UNITAR",u:"https://unosat.org"}]},
+  {n:"Tikrit",c:"Iraq",q:"satellite",lat:34.60,lng:43.68,pop:160000,popLbl:">100,000",
+   badge:"br",badgeLbl:"No systematic report",qpct:10,
+   overview:"Significant residential damage. 30% of displaced populations with unmet shelter needs.",
+   detail:"No formal city-level housing damage report published.",
+   sources:[{t:"Humanitarian Needs Assessment — Iraq",m:"United Nations in Iraq",u:"https://iraq.un.org"}]},
+  {n:"Benghazi",c:"Libya",q:"building",lat:32.12,lng:20.09,pop:760000,popLbl:"715,000–812,000",
+   badge:"bg",badgeLbl:"Building-level assessment",qpct:82,
+   overview:"3,344 buildings destroyed or severely damaged (2014–2017). Old City: 274 completely destroyed, 869 substantially damaged. 88% of residents received zero external aid.",
+   detail:"Socialist-era property laws biggest HLP barrier. Multi-sector GIS mapping conducted.",
+   sources:[
+     {t:"Rapid City Profile — Benghazi",m:"UN-Habitat / UNFPA, October 2018",u:"https://unhabitat.org/rapid-city-profile-benghazi"},
+     {t:"The Historic City of Benghazi: Towards a Holistic Post-Conflict Reconstruction",m:"Almogrbé, PhD Thesis, 2024",u:null}
+   ]},
+  {n:"Sirte",c:"Libya",q:"building",lat:31.21,lng:16.59,pop:130000,popLbl:">130,000",
+   badge:"bg",badgeLbl:"Building-level assessment",qpct:80,
+   overview:"~1/3 of buildings damaged or destroyed. National electricity control centre destroyed in 2011. ISIS occupation 2015–2016 caused additional damage.",
+   detail:"City profile with spatial analysis, GIS mapping and ground verification.",
+   sources:[
+     {t:"Rapid City Profiling and Monitoring System — Sirte",m:"UN-Habitat / UNFPA, 2018",u:"https://unhabitat.org/sites/default/files/documents/2019-04/city_profile_of_sirte.pdf"}
+   ]},
+  {n:"Misrata",c:"Libya",q:"satellite",lat:32.37,lng:15.09,pop:350000,popLbl:"~350,000",
+   badge:"br",badgeLbl:"No systematic report",qpct:10,
+   overview:"Significant urban damage during 2011 siege. City sustained months of artillery and sniper fire. Scale of housing destruction not systematically quantified.",
+   detail:"No UN Habitat city profile published. Not included in the six Libyan cities covered by the 2018 UN-Habitat programme.",
+   sources:[
+     {t:"UN-Habitat Libya City Profiling Programme — evaluation report",m:"UN-Habitat, 2023 (Misrata not included)",u:"https://unhabitat.org/sites/default/files/2023/12/evaluation_report_arab_states.pdf"}
+   ]},
+  {n:"Antakya",c:"Turkey",q:"earthquake",lat:36.20,lng:36.16,pop:450000,popLbl:"~450,000",
+   badge:"bi",badgeLbl:"Earthquake damage assessment",qpct:75,
+   overview:"518,009 housing units destroyed or heavily damaged across 11 provinces (February 2023). 2,273,551 people directly affected. Total economic cost ~$104 billion.",
+   detail:"86.7% of damaged buildings RC with structural deficiencies. 207 hectares declared reserve building areas — dispossession risk for ~50,000 residents.",
+   sources:[
+     {t:"2023 Kahramanmaraş and Hatay Earthquakes Report",m:"SBB — Presidency of Strategy and Budget, March 2023",u:"https://www.sbb.gov.tr/wp-content/uploads/2023/03/2023-Kahramanmaras-ve-Hatay-Depremleri-Raporu.pdf"}
+   ]}
+];
+
+const COLORS={building:"#4a8c1c",sector:"#d4a017",satellite:"#c0392b",earthquake:"#1a6fb5"};
+const BOUNDS={
+  all:[[28,10],[40,50]],
+  Syria:[[32,35],[37,42]],
+  Iraq:[[29,38],[38,48]],
+  Libya:[[28,9],[34,25]],
+  Turkey:[[35,34],[38,40]]
+};
+
+let AF="all",markers=[],map;
+
+function popSize(p){
+  if(p>=2000000)return 24;if(p>=1000000)return 20;if(p>=700000)return 17;
+  if(p>=400000)return 14;if(p>=200000)return 11;return 8;
+}
+
+function makeIcon(city){
+  const col=COLORS[city.q],r=popSize(city.pop),s=(r+6)*2;
+  return L.divIcon({className:"",
+    html:`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">
+      <circle cx="${s/2}" cy="${s/2}" r="${r+4}" fill="${col}" fill-opacity="0.15"/>
+      <circle cx="${s/2}" cy="${s/2}" r="${r}" fill="${col}" fill-opacity="0.88" stroke="white" stroke-width="2"/>
+    </svg>`,iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-(r+10)]});
+}
+
+function srcHTML(sources){
+  return sources.map(s=>`<div class="source-item">
+    <div class="st">${s.t}</div>
+    <div class="sm">${s.m}</div>
+    ${s.u?`<a href="${s.u}" target="_blank">Open source ↗</a>`:`<span style="color:#aaa;font-size:10px">No public URL</span>`}
+  </div>`).join("");
+}
+
+function popupHTML(city,id){
+  const qbar=`<div class="quality-bar"><div class="quality-fill" style="width:${city.qpct}%;background:${COLORS[city.q]}"></div></div>`;
+  return `<div class="popup-header">
+    <div class="popup-title">${city.n}, ${city.c}</div>
+    <span class="badge ${city.badge}">${city.badgeLbl}</span>${qbar}
+    <div class="popup-tabs">
+      <div class="ptab active" onclick="sw('${id}','ov',this)">Overview</div>
+      <div class="ptab" onclick="sw('${id}','dt',this)">Detail</div>
+      <div class="ptab" onclick="sw('${id}','sr',this)">Sources (${city.sources.length})</div>
+    </div>
+  </div>
+  <div class="popup-body">
+    <div id="${id}-ov" class="tab-content active">
+      <div class="popup-row"><b>Pre-war population:</b> ${city.popLbl}</div>
+      <div class="popup-row" style="margin-top:5px">${city.overview}</div>
+    </div>
+    <div id="${id}-dt" class="tab-content"><div class="popup-row">${city.detail}</div></div>
+    <div id="${id}-sr" class="tab-content">${srcHTML(city.sources)}</div>
+  </div>`;
+}
+
+function sw(id,tab,el){
+  ["ov","dt","sr"].forEach(t=>{const e=document.getElementById(`${id}-${t}`);if(e)e.classList.remove("active")});
+  const target=document.getElementById(`${id}-${tab}`);if(target)target.classList.add("active");
+  el.closest(".popup-tabs").querySelectorAll(".ptab").forEach(t=>t.classList.remove("active"));
+  el.classList.add("active");
+}
+
+function renderMarkers(){
+  markers.forEach(m=>map.removeLayer(m));markers=[];
+  const vis=CITIES.filter(c=>AF==="all"||c.c===AF);
+  vis.forEach((city,i)=>{
+    const id="p"+i+city.n.replace(/[^a-z]/gi,"");
+    const m=L.marker([city.lat,city.lng],{icon:makeIcon(city),zIndexOffset:city.pop/10000})
+      .bindPopup(popupHTML(city,id),{maxWidth:320}).addTo(map);
+    markers.push(m);
+  });
+  document.getElementById("st").textContent=vis.length;
+  document.getElementById("sd").textContent=vis.filter(c=>c.q==="building"||c.q==="earthquake").length;
+  document.getElementById("sp").textContent=vis.filter(c=>c.q==="sector").length;
+  document.getElementById("sg").textContent=vis.filter(c=>c.q==="satellite").length;
+}
+
+function filt(f,btn){
+  AF=f;
+  document.querySelectorAll(".fbtn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  renderMarkers();
+  map.flyToBounds(BOUNDS[f]||BOUNDS.all,{padding:[60,60],duration:1.2});
+}
+
+window.addEventListener("load",()=>{
+  map=L.map("map",{center:[32,33],zoom:5,scrollWheelZoom:true,zoomControl:true});
+  map.zoomControl.setPosition("bottomright");
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{
+    attribution:"© OpenStreetMap contributors © CARTO",maxZoom:12
+  }).addTo(map);
+  renderMarkers();
+});
+</script>
+</body>
+</html>
